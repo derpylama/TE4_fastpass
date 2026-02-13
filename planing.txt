@@ -1,0 +1,15 @@
+Använda transaction för att fixa problemet om något händer i mitten och delar fortfarande genomförs.
+
+Biljeten ska endast försvinna om personen har råd annars ska inget hända och personen får en error som säger varför de inte gick att genomföra.
+
+kanpanjkod FREEBIE. priset blir 0 på allt
+Om två personer försöker att köpa sista objektet kvar ska bara den som klickade först köp genomföras.
+
+Spara alla köp i en logg fil lokalt. (async så att systemet inte låser sig när logg filen håller på att bli skriven till)
+
+fil med alla kanpanjkoder 
+
+Endpoints:
+    Buy(username, productname,kanpanjkod)
+
+    Get-all orders

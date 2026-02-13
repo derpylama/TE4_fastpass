@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <h1>Api index file</h1>
+    <button onclick="spamBuyTickets()">Skicka massor av requests</button>
+
+<script>
+
+var users = ["kalle_kodare", "berit_boss", "fattig_student", "anna_admin", "dev_tester", "festival_fanatic", "late_comer", "vip_guest_1", "early_adopter", "tech_lead"];
+var products = ["VIP Festival Pass", "Standard Ticket", "Backstage Add-on", "Camping Spot", "Early Bird Special", "Parking Pass", "Food Voucher Bundle", "Official Merchandise Hoodie", "Poster Limited Edition", "Locker Rental"]
+var myUrl = "http://localhost:8080/TE4_fastpass/buy.php"
+var arvidUrl = "http://192.168.218.59:8080/Transaxtions LPS AB/Transaxtions-LPS-AB/php/buy.php"
+
+async function buyTicket(username, productname) {
+    const response = await fetch(arvidUrl, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        // body: JSON.stringify({"username": username, "productname": productname, "promotioncode": "FREEBIE"})
+        body: JSON.stringify({"user_id": username, "product_id": 10, "promo_code": "FREEBIE"})
+    });
+
+    return response.json();
+
+}
+
+async function spamBuyTickets() {
+    const NUMBER_OF_REQUESTS = 50000;
+    const productid = 10;
+
+    console.log("Startar stress-test...");
+
+    const promises = [];
+
+    // // Every user gets every product
+    // for (var k = 0; k < 10; k++) {
+
+    //     for (var i = 0; i < users.length; i++) {
+    //         for (var j = 0; j < products.length; j++) {
+    //             promises.push(buyTicket(users[i], products[j]));
+    //         }
+    //     }
+    // }
+
+    // for (var i = 0; i < users.length; i++) {
+    //     for (var j = 0; j < products.length; j++) {
+    //         promises.push(buyTicket(users[i], products[j]));
+    //     }
+    // }
+
+    for (let i = 0; i < NUMBER_OF_REQUESTS; i++) {
+        const randomUserId = Math.floor(Math.random() * 10) + 1;
+        promises.push(buyTicket(randomUserId, productid));
+    }
+
+    try {
+        const results = await Promise.all(promises);
+        console.log("Alla requests klara:", results);
+    } catch (err) {
+        console.error("Fel vid requests:", err);
+    }
+}
+</script>
+</body>
+</html>
