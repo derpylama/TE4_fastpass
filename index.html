@@ -3,67 +3,203 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Project Documentation</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Top header */
+        header {
+            background-color: #4CAF50;
+            color: white;
+            padding: 1rem 2rem;
+            text-align: center;
+            font-size: 1.5rem;
+            flex-shrink: 0;
+        }
+
+        /* Main content area: sidebar + main */
+        .container {
+            display: flex;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar navigation */
+        nav {
+            background-color: #333;
+            color: white;
+            width: 200px;
+            padding-top: 1rem;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+
+        nav a {
+            display: block;
+            color: white;
+            padding: 0.75rem 1rem;
+            text-decoration: none;
+        }
+
+        nav a:hover {
+            background-color: #575757;
+        }
+
+        /* Main documentation content */
+        main {
+            flex-grow: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            background-color: #f9f9f9;
+        }
+
+        section {
+            margin-bottom: 2rem;
+        }
+
+        h1, h2 {
+            margin-top: 0;
+        }
+
+        footer {
+            background-color: #ddd;
+            text-align: center;
+            padding: 1rem;
+            flex-shrink: 0;
+        }
+    </style>
 </head>
 <body>
-    <h1>Api index file</h1>
-    <button onclick="spamBuyTickets()">Skicka massor av requests</button>
 
-<script>
+    <header>
+        LegacyLoop Solutions  Fastpass Api dokumentation
+    </header>
 
-var users = ["kalle_kodare", "berit_boss", "fattig_student", "anna_admin", "dev_tester", "festival_fanatic", "late_comer", "vip_guest_1", "early_adopter", "tech_lead"];
-var products = ["VIP Festival Pass", "Standard Ticket", "Backstage Add-on", "Camping Spot", "Early Bird Special", "Parking Pass", "Food Voucher Bundle", "Official Merchandise Hoodie", "Poster Limited Edition", "Locker Rental"]
-var myUrl = "http://localhost:8080/TE4_fastpass/buy.php"
-var arvidUrl = "http://192.168.218.59:8080/Transaxtions LPS AB/Transaxtions-LPS-AB/php/buy.php"
+    <div class="container">
+        <nav>
+            <a href="#introduction">Intro</a>
+            <a href="#usage">Användning</a>
+        </nav>
 
-async function buyTicket(username, productname) {
-    const response = await fetch(arvidUrl, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        // body: JSON.stringify({"username": username, "productname": productname, "promotioncode": "FREEBIE"})
-        body: JSON.stringify({"user_id": username, "product_id": 10, "promo_code": "FREEBIE"})
-    });
+        <main>
+            <section id="introduction">
+                <h2>Intro</h2>
+                <p>Detta är en Api för att genomföra köp av LegacyLoops Solutions produkter</p>
+            </section>
 
-    return response.json();
+            <section id="usage">
+                <h2>Användning</h2>
+                <p>
+                    
+                    För att använda API:et, skicka en POST-förfrågan till endpointen URL/fastpass/buy.php. <br> Förfrågans POST-body behöver innehålla dessa följande parametrar i JSON-format:
+                    <ul>
+                        <li><strong>user_id eller username</strong>: Användarens unika identifierare. Bara user_id eller username behöver skickas in till endpointen.</li>
+                        <li><strong>product_id eller product_name</strong>: (Endast en av dessa ska användas) Produktens unika identifierare. </li>
+                        <li><strong>promo_code</strong>: (Valfritt) En kampanjkod för rabatter eller specialerbjudanden.</li>
+                    </ul>
 
-}
+                </p>
 
-async function spamBuyTickets() {
-    const NUMBER_OF_REQUESTS = 50000;
-    const productid = 10;
+                <h3>Exempel på en förfråga till endpointen</h3>
+                <pre><code>
+                    {
+                        "username": "kalle_kodare",
+                        "product_id": 1,
+                        "promotion_code": "FREEBIE"
+                    
+                    }
+                </code></pre>
 
-    console.log("Startar stress-test...");
+                <h3>Svar till exemplet:</h3>
 
-    const promises = [];
+                <pre><code>
+                    {
+                        "success": true, // eller false om det inte gick att genomföra köpet
+                        "message": "Order placed successfully.", // eller ett felmeddelande om det inte gick att genomföra köpet
+                        "order": {
+                            "product_price": "2500.00", // Det faktiska priset på produkten innan rabatter
+                            "paid": 0, // Hur mycket som kunden faktiskt betalade efter rabatter och kampanjkoder
+                            "promotion_code": "FREEBIE", // Den kampanjkod som användes i köpet, eller null om ingen kod användes
+                            "discount": "100%", // Den totala rabatten som applicerades på köpet, t.ex. "100%" för en gratis produkt eller "20%" för en rabatt
+                            "order_id": "6305", // Det unika identifieraren för den skapade ordern
+                            "username": "kalle_kodare", // Vem som genomförde köpet kan även vara user_id beroende på vilken parameter som skickades in i förfrågan
+                            "product_id": "1" // Vilken produkt som köptes kan även vara product_name beroende på vilken parameter som skickades in i förfrågan
+                        }
+                    }
+                </code></pre>
 
-    // // Every user gets every product
-    // for (var k = 0; k < 10; k++) {
+                <h3>Fungerade javascript fetch:</h3>
+                <pre>
+                    <code>
+                        fetch(URL, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                user_id: userId,
+                                product_id: productId,
+                                promo_code: "FREEBIE"
+                            })
+                        });
+                    </code>
+                </pre>
 
-    //     for (var i = 0; i < users.length; i++) {
-    //         for (var j = 0; j < products.length; j++) {
-    //             promises.push(buyTicket(users[i], products[j]));
-    //         }
-    //     }
-    // }
+                <table border="1" cellpadding="8" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th>Parameter</th>
+                            <th>Beskrivning</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>success</td>
+                            <td>true eller false beroende på om köpet genomfördes eller inte.</td>
+                        </tr>
+                        <tr>
+                            <td>message</td>
+                            <td>Ett meddelande som bekräftar köpet eller innehåller ett felmeddelande om köpet misslyckades.</td>
+                        </tr>
+                        <tr>
+                            <td>order.product_price</td>
+                            <td>Det faktiska priset på produkten innan rabatter.</td>
+                        </tr>
+                        <tr>
+                            <td>order.paid</td>
+                            <td>Hur mycket kunden faktiskt betalade efter rabatter och kampanjkoder.</td>
+                        </tr>
+                        <tr>
+                            <td>order.promotion_code</td>
+                            <td>Den kampanjkod som användes vid köpet, eller null om ingen kod användes.</td>
+                        </tr>
+                        <tr>
+                            <td>order.discount</td>
+                            <td>Den totala rabatten som applicerades på köpet, t.ex. "100%" för gratis produkt eller "20%" för rabatt.</td>
+                        </tr>
+                        <tr>
+                            <td>order.order_id</td>
+                            <td>Det unika ID:t för den skapade ordern.</td>
+                        </tr>
+                        <tr>
+                            <td>order.username</td>
+                            <td>Användarnamn på den som genomförde köpet (kan även vara user_id beroende på skickad parameter).</td>
+                        </tr>
+                        <tr>
+                            <td>order.product_id</td>
+                            <td>Identifierare för den köpta produkten (kan även vara product_name beroende på skickad parameter).</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </main>
+    </div>
 
-    // for (var i = 0; i < users.length; i++) {
-    //     for (var j = 0; j < products.length; j++) {
-    //         promises.push(buyTicket(users[i], products[j]));
-    //     }
-    // }
 
-    for (let i = 0; i < NUMBER_OF_REQUESTS; i++) {
-        const randomUserId = Math.floor(Math.random() * 10) + 1;
-        promises.push(buyTicket(randomUserId, productid));
-    }
 
-    try {
-        const results = await Promise.all(promises);
-        console.log("Alla requests klara:", results);
-    } catch (err) {
-        console.error("Fel vid requests:", err);
-    }
-}
-</script>
 </body>
 </html>

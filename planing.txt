@@ -13,3 +13,7 @@ Endpoints:
     Buy(username, productname,kanpanjkod)
 
     Get-all orders
+
+
+Last to do:
+Documentation för allt

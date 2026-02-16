@@ -1,11 +1,11 @@
 <?php
 
-require_once 'db.php';
-require_once 'logger.php';
+require_once "db.php";
+require_once "logger.php";
 
 header("Content-Type: application/json");
 
-$logger = new Logger(__DIR__ . DIRECTORY_SEPARATOR ."log_worker.php", __DIR__ . DIRECTORY_SEPARATOR . 'order.log');
+$logger = new Logger(__DIR__ . DIRECTORY_SEPARATOR ."log_worker.php", __DIR__ . DIRECTORY_SEPARATOR . "order.log");
 
 $promotionCodes = json_decode(file_get_contents(__DIR__ . "\promotion_codes.json"), true);
 
@@ -14,95 +14,105 @@ $requestData = json_decode(file_get_contents("php://input"), true);
 $productPrice = 0;
 $productStock = 0;
 $productId = null;
+$productName = null;
 
 $priceDiscount = null;
+$inputCode = null;
 
-if ($_SERVER['REQUEST_METHOD'] !=='POST') {
-    http_response_code(405);
-    echo json_encode(["success" => false, "message" => "Method not allowed. Use POST."]);
-    exit;
-}
+$username = null;
+$userId = 0;
+$userBalance = 0;
 
-if (!isset($requestData['username']) || empty($requestData['username'])) {
-    http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Username is required."]);
-    exit;
-}
-
-
-// Check if the user provided either productname or productid, but not both. If id is provided then it sets the productId variable
-if ((!isset($requestData['productname']) || empty($requestData['productname'])) && (!isset($requestData["productid"]) || empty($requestData["productid"]))) {
-    http_response_code(400);
-    echo json_encode(["success" => false, "message" => "productname or productid is required."]);
-    exit;
-} else if (isset($requestData['productname']) && isset($requestData['productid'])) {
-    http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Provide either productname or productid, not both."]);
-    exit;
-} else if (isset($requestData['productid'])) {
-    $productId = $requestData['productid'];
-} else if (isset($requestData['productname'])) {
-    $productName = $requestData['productname'];
-}
+$orderId = null;
 
 try {
-    $username = $requestData['username'];
-    $userId = 0;
-    $userBalance = 0;
+    if ($_SERVER["REQUEST_METHOD"] !=="POST") {
+        throw new Exception("Request method not allowed", 405);
+        exit;
+    }
+
+    // Check if the either username or user_id is provided, but not both. If id is provided then it sets the userId variable
+    if ((!isset($requestData["username"]) || empty($requestData["username"])) && (!isset($requestData["user_id"]) || empty($requestData["user_id"]))) {
+        throw new Exception("username or user_id is required", 400);
+        exit;
+    } else if (isset($requestData["username"]) && isset($requestData["user_id"])) {
+        throw new Exception("Provide either username or user_id, not both", 400);
+        exit;
+    } else if (isset($requestData["user_id"])) {
+        $userId = $requestData["user_id"];
+    } else if (isset($requestData["username"])) {
+        $username = $requestData["username"];
+    }
+
+
+    // Check if the user provided either productname or productid, but not both. If id is provided then it sets the productId variable
+    if ((!isset($requestData["product_name"]) || empty($requestData["product_name"])) && (!isset($requestData["product_id"]) || empty($requestData["product_id"]))) {
+        throw new Exception("Product_name or product_id is required", 400);
+        exit;
+    } else if (isset($requestData["product_name"]) && isset($requestData["product_id"])) {
+        throw new Exception("Provide either product_name or product_id, not both", 400);
+        exit;
+    } else if (isset($requestData["product_id"])) {
+        $productId = $requestData["product_id"];
+    } else if (isset($requestData["product_name"])) {
+        $productName = $requestData["product_name"];
+    }
     
-    $checkUserStmt = $conn->prepare("SELECT * FROM users WHERE username = :username FOR UPDATE");
-    
-    $checkUserStmt->bindParam(':username', $username);
-    
+    if ($username !== null) {    
+        $checkUserStmt = $conn->prepare("SELECT * FROM users WHERE username = :username FOR UPDATE");
+        
+        $checkUserStmt->bindParam(":username", $username);
+    } else {
+        $checkUserStmt = $conn->prepare("SELECT * FROM users WHERE id = :userId FOR UPDATE");
+        
+        $checkUserStmt->bindParam(":userId", $userId);
+    }
     $checkUserStmt->execute();
     
     if ($checkUserStmt->rowCount() === 0) {
-        http_response_code(404);
-        echo json_encode(["success" => false, "message" => "User not found."]);
+        throw new Exception("User not found", 404);
+
         exit;
     } else {
         $user = $checkUserStmt->fetch();
-        $userId = $user['id'];
-        $userBalance = $user['balance'];
+        $userId = $user["id"];
+        $userBalance = $user["balance"];
     }
     
-
+    // Change sql statement depending on whether productId or productName is provided. It also sets the productId variable if only productName is provided
     if (isset($productId)) {
         $checkProductStmt = $conn->prepare("SELECT * FROM products WHERE id = :productId FOR UPDATE");
-        $checkProductStmt->bindParam(':productId', $productId);
+        $checkProductStmt->bindParam(":productId", $productId);
     } else {
 
         $checkProductStmt = $conn->prepare("SELECT * FROM products WHERE name = :productname FOR UPDATE");
         
-        $checkProductStmt->bindParam(':productname', $productName);
+        $checkProductStmt->bindParam(":productname", $productName);
     }
     
     $checkProductStmt->execute();
 
     if ($checkProductStmt->rowCount() === 0) {
-        http_response_code(404);
-        echo json_encode(["success" => false, "message" => "Product not found."]);
+        throw new Exception("Product not found", 404);
         exit;
     } else {
         $product = $checkProductStmt->fetch();
-        $productPrice = $product['price'];
-        $productStock = $product['stock_count'];
+        $productPrice = $product["price"];
+        $productStock = $product["stock_count"];
 
         if ($productId === null) {
-            $productId = $product['id'];
+            $productId = $product["id"];
         }
     }
 
     if ($productStock == 0) {
-        http_response_code(400);
-        $logger->info("Order failed due to out of stock", ["username" => $username, "product" => $productName ?? $productId]);
-        echo json_encode(["success" => false, "message" => "Product is out of stock."]);
+        throw new Exception("Product is out of stock", 409);
         exit;
     }
 
-    if (!empty($requestData["promotioncode"])) {
+    if (!empty($requestData["promotion_code"])) {
 
-        $inputCode = $requestData["promotioncode"];
+        $inputCode = $requestData["promotion_code"];
         $discount = null;
 
         foreach ($promotionCodes["codes"] as $promo) {
@@ -113,11 +123,7 @@ try {
         }
 
         if ($discount === null) {
-            http_response_code(400);
-            echo json_encode([
-                "success" => false,
-                "message" => "Invalid promotion code."
-            ]);
+            throw new Exception("Invalid promotion code", 400);
             exit;
         }
         
@@ -129,44 +135,31 @@ try {
         }
 
     }
-
     
     $conn->beginTransaction();
     
     $updateStockStmt = $conn->prepare("UPDATE products SET stock_count = stock_count - 1 WHERE id = :productId AND stock_count > 0");
-    $updateStockStmt->bindParam(':productId', $productId);
+    $updateStockStmt->bindParam(":productId", $productId);
     
     if (!$updateStockStmt->execute()) {
-        $conn->rollBack();
-        http_response_code(500);
-        // $logger->error("Failed to update product stock", ["username" => $username, "product" => $productName ?? $productId]);
-        $logger->logAsync("ERROR", "Failed to update product stock", ["username" => $username, "product" => $productName ?? $productId]);
-        echo json_encode(["success" => false, "message" => "Failed to update product stock."]);
+        throw new Exception("Failed to update product stock", 500);
         exit;
     }
     
     
     $updateUserBalanceStmt = $conn->prepare("UPDATE users SET balance = balance - :price WHERE id = :userId AND balance >= :price");
-    $updateUserBalanceStmt->bindParam(':price', $productPrice);
-    $updateUserBalanceStmt->bindParam(':userId', $userId);
+    $updateUserBalanceStmt->bindParam(":price", $productPrice);
+    $updateUserBalanceStmt->bindParam(":userId", $userId);
     
-    $updateUserBalanceStmt->execute();
     
-    if ($priceDiscount !== 100) {
+    if ($priceDiscount != 100) {
+        $updateUserBalanceStmt->execute();
         if ($updateUserBalanceStmt->rowCount() === 0) {
             if ($userBalance < $productPrice) {
-                $conn->rollBack();
-                http_response_code(400);
-                // $logger->info("Order failed due to insufficient balance", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
-                $logger->logAsync("INFO", "Order failed due to insufficient balance", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
-                echo json_encode(["success" => false, "message" => "Insufficient balance."]);
+                throw new Exception("Insufficient balance", 402);
                 exit;
             } else {
-                $conn->rollBack();
-                http_response_code(500);
-                // $logger->error("Failed to update user balance", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
-                $logger->logAsync("ERROR", "Failed to update user balance", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
-                echo json_encode(["success" => false, "message" => "Failed to update user balance."]);
+                throw new Exception("Failed to update user balance", 500);
                 exit;
             }
         }
@@ -174,60 +167,98 @@ try {
     
     // Prepare the order insertion statement
     $insertOrderStmt = $conn->prepare("INSERT INTO orders (user_id, product_id, total_amount, order_date) VALUES (:userId, :productId, :price, NOW())");
-    $insertOrderStmt->bindParam(':userId', $userId);
-    $insertOrderStmt->bindParam(':productId', $productId);
-    $insertOrderStmt->bindParam(':price', $productPrice);
+    $insertOrderStmt->bindParam(":userId", $userId);
+    $insertOrderStmt->bindParam(":productId", $productId);
+    $insertOrderStmt->bindParam(":price", $productPrice);
     
     if (!$insertOrderStmt->execute()) {
-        $conn->rollBack();
-        http_response_code(500);
-        // $logger->error("Failed to create order", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
-        $logger->logAsync("ERROR", "Failed to create order", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
-        echo json_encode(["success" => false, "message" => "Failed to create order."]);
+
+        throw new Exception("Failed to create order", 500);
         exit;
     }
     
+    $orderId = $conn->lastInsertId();
+
     $conn->commit();
 
+    
+    
+    // Dynamically build order data depending on what is provided
+    $orderData = [
+        "product_price" => $productPrice,
+        "paid" => ($priceDiscount == 100) ? 0 : $productPrice,
+        "promotion_code" => $inputCode ?? null,
+        "discount" => ($priceDiscount) ? $priceDiscount . "%" : null,
+        "order_id" => $orderId
+    ];
+
     if ($priceDiscount !== null) {
-        // $logger->info("Order placed with promotion code", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice, "promotioncode" => $inputCode, "discount" => $discount . "%"]);
-        $logger->logAsync("INFO", "Order placed with promotion code", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice, "promotioncode" => $inputCode, "discount" => $discount . "%"]);
+        $logger->logAsync("INFO", "Order placed with promotion code", $orderData);
     } else {
-        // $logger->info("Order placed", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
-        $logger->logAsync("INFO", "Order placed", ["username" => $username, "product" => $productName ?? $productId, "price" => $productPrice]);
+        $logger->logAsync("INFO", "Order placed", $orderData);
+    }
+
+    if ($username !== null) {
+        $orderData["username"] = $username;
+    } else {
+        $orderData["user_id"] = $userId;
+    }
+
+    if ($productName !== null) {
+        $orderData["product_name"] = $productName;
+    } else {
+        $orderData["product_id"] = $productId;
     }
 
     echo json_encode([
         "success" => true,
         "message" => "Order placed successfully.",
-        "order" => [
-            "username" => $username,
-            "product" => $productName ?? $productId,
-            "price" => $productPrice,
-            "promotioncode" => $inputCode ?? null,
-            "discount" => $discount ?? null
-        ]
+        "order" => $orderData
     ]);
 } catch (Exception $e) {
 
     $errorCode = $e->getCode();
 
+    $errorContext = [
+        "username" => $username,
+        "user_id" => $userId,
+        "product_name" => $productName,
+        "product_id" => $productId,
+        "order_id" => $orderId
+    ];
+
     switch ($errorCode) {
-        case 1213: // Deadlock
+        case 500: // General server error
             $conn->rollBack();
-            $logger->logAsync("ERROR", "Deadlock detected, retrying transaction", ["username" => $username, "product" => $productName ?? $productId]);
+            $logger->logAsync("ERROR", $e->getMessage(), $errorContext);
+            http_response_code(500);
+            echo json_encode(["success" => false, "message" => "An error occurred while processing your order. Please try again."]);
             exit;
             break;
 
-        case 45000: // Duplicate request
+        case 1213: // Database Deadlock
             $conn->rollBack();
-            $logger->logAsync("ERROR", "Duplicate order detected", ["username" => $username, "product" => $productName ?? $productId]);
+            $logger->logAsync("ERROR", "Deadlock detected, retrying transaction", $errorContext);
+            exit;
+            break;
+
+        case 45000: // Duplicate sql query
+            $conn->rollBack();
+            $logger->logAsync("ERROR", "Duplicate order detected", $errorContext);
             echo json_encode(["success" => false, "message" => "Duplicate order detected. Please try again."]);
             exit;
             break;
-        default:
-            $conn->rollBack();
-            $logger->logAsync("ERROR", "Order processing failed", ["username" => $username, "product" => $productName ?? $productId, "error" => $e->getMessage()]);
+        default: // Other errors like validation errors, insufficient balance, out of stock, etc.
+            http_response_code($errorCode);
+
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+
+            $logger->logAsync("ERROR", $e->getMessage(), $errorContext);
+
+            echo json_encode(["success" => false, "message" => $e->getMessage()]);
+
             exit;
             break;
     }

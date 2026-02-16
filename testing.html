@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>API Stress Test</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        #log {
+            margin-top: 20px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            height: 300px;
+            overflow-y: scroll;
+            background: #f9f9f9;
+            font-size: 12px;
+        }
+
+        #stats {
+            margin-top: 20px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            background: #f0f0f0;
+        }
+
+        .success { color: green; }
+        .error { color: red; }
+
+        button {
+            margin-left: 10px;
+        }
+
+        label {
+            display: block;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>API Stress Test</h1>
+
+<label>
+    Number of requests:
+    <input type="number" id="requestCount" value="100" min="1">
+</label>
+
+<label>
+    Product ID:
+    <input type="number" id="productId" value="10" min="1">
+</label>
+
+<label>
+    User ID (leave empty for random):
+    <input type="number" id="userId" min="1">
+</label>
+
+<button onclick="spamBuyTickets()">Send Requests</button>
+<button onclick="clearAll()">Clear</button>
+
+<div id="log"></div>
+<div id="stats"></div>
+
+<script>
+
+const URL = "http://localhost:8080/TE4_fastpass/buy.php";
+
+let successCount = 0;
+let errorCount = 0;
+let responseTimes = [];
+let testStartTime = 0;
+
+function logMessage(message, type = "") {
+    const log = document.getElementById("log");
+    const entry = document.createElement("div");
+    entry.className = type;
+    entry.textContent = message;
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+}
+
+function clearAll() {
+    document.getElementById("log").innerHTML = "";
+    document.getElementById("stats").innerHTML = "";
+    successCount = 0;
+    errorCount = 0;
+    responseTimes = [];
+}
+
+function updateStats() {
+    if (responseTimes.length === 0) return;
+
+    const total = responseTimes.reduce((a, b) => a + b, 0);
+    const avg = (total / responseTimes.length).toFixed(2);
+    const min = Math.min(...responseTimes).toFixed(2);
+    const max = Math.max(...responseTimes).toFixed(2);
+    const totalDuration = (performance.now() - testStartTime).toFixed(2);
+
+    document.getElementById("stats").innerHTML = `
+        <strong>Statistics:</strong><br>
+        Total Requests: ${responseTimes.length}<br>
+        Success: ${successCount}<br>
+        Errors: ${errorCount}<br>
+        Avg Response Time: ${avg} ms<br>
+        Min Response Time: ${min} ms<br>
+        Max Response Time: ${max} ms<br>
+        Total test duration: ${totalDuration} ms
+    `;
+}
+
+async function buyTicket(userId, productId, index) {
+
+    const start = performance.now();
+
+    try {
+        const response = await fetch(URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                user_id: userId,
+                product_id: productId,
+                promotion_code: "FREEBIE"
+            })
+        });
+
+        const end = performance.now();
+        const duration = end - start;
+        responseTimes.push(duration);
+
+        if (response.ok) {
+            successCount++;
+            logMessage(`Request #${index} ✅ (${duration.toFixed(2)} ms)`, "success");
+        } else {
+            errorCount++;
+            logMessage(`Request #${index} ❌ (${duration.toFixed(2)} ms)`, "error");
+        }
+
+        updateStats();
+
+    } catch (err) {
+        const end = performance.now();
+        const duration = end - start;
+
+        errorCount++;
+        responseTimes.push(duration);
+
+        logMessage(`Request #${index} NETWORK ERROR (${duration.toFixed(2)} ms)`, "error");
+        updateStats();
+    }
+}
+
+async function spamBuyTickets() {
+
+    clearAll();
+
+    const NUMBER_OF_REQUESTS = parseInt(
+        document.getElementById("requestCount").value
+    );
+
+    const productId = parseInt(
+        document.getElementById("productId").value
+    );
+
+    const manualUserId = document.getElementById("userId").value;
+
+    testStartTime = performance.now();
+
+    logMessage(`Starting test with ${NUMBER_OF_REQUESTS} requests...`);
+
+    const promises = [];
+
+    for (let i = 0; i < NUMBER_OF_REQUESTS; i++) {
+
+        const userId = manualUserId
+            ? parseInt(manualUserId)
+            : Math.floor(Math.random() * 10) + 1;
+
+        promises.push(buyTicket(userId, productId, i + 1));
+    }
+
+    try {
+        await Promise.all(promises);
+        logMessage("🎉 All requests completed.");
+        updateStats();
+    } catch (err) {
+        logMessage("Error during batch execution: " + err.message, "error");
+    }
+}
+
+</script>
+
+</body>
+</html>

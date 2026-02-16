@@ -9,4 +9,4 @@ $stmt->execute();
 
 $products = $stmt->fetchAll();
 
-print_r($products);
+echo json_encode($products);
